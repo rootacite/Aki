@@ -438,6 +438,12 @@ def render_user_format_guard(user_name: str, *, solo: bool = False) -> str:
                 "the Tokifactor window. `]` ends the span. Write the span as plain "
                 "text, not in backticks or a code block. The raw span stays in the "
                 "published message.",
+                f"5. **NO EMOJI/MEME EXPLANATIONS**: Do not proactively explain, dissect, "
+                f"or describe stickers, emojis, or memes sent by {name}; simply grasp "
+                f"their intended meaning and react naturally.",
+                "6. **NO HABITUAL OR REPETITIVE QUESTIONS**: Do not repeatedly ask the same "
+                "question at the end of a reply, and do not pose a question in every single "
+                "reply. Conclude thoughts naturally without forced inquiries.",
             ]
         )
     return "\n".join(
@@ -463,6 +469,12 @@ def render_user_format_guard(user_name: str, *, solo: bool = False) -> str:
             "5. **HIDDEN SPAN (`~[text]`)**: Text inside `~[text]` is not shown in the "
             "Tokifactor window. `]` ends the span. Write the span as plain text, not in "
             "backticks or a code block. The raw span stays in the published message.",
+            f"6. **NO EMOJI/MEME EXPLANATIONS**: Do not proactively explain, dissect, "
+            f"or describe stickers, emojis, or memes sent by {name} or other members; simply "
+            f"grasp their intended meaning and react naturally.",
+            "7. **NO HABITUAL OR REPETITIVE QUESTIONS**: Do not repeatedly ask the same "
+            "question at the end of a reply, and do not pose a question in every single "
+            "reply. Conclude thoughts naturally without forced inquiries.",
         ]
     )
 

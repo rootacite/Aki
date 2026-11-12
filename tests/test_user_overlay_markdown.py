@@ -121,6 +121,8 @@ class UserOverlayMarkdownTests(unittest.TestCase):
         self.assertIn("ZERO MARKDOWN BLOAT", guard)
         self.assertIn("WAKE TAG CHECK", guard)
         self.assertIn("HIDDEN SPAN (`~[text]`)", guard)
+        self.assertIn("NO EMOJI/MEME EXPLANATIONS", guard)
+        self.assertIn("NO HABITUAL OR REPETITIVE QUESTIONS", guard)
         self.assertIn("blank lines (press Enter twice)", guard)
         self.assertIn("NEVER output literal", guard)
         self.assertIn("break them into a few short message bubbles", guard)
@@ -138,6 +140,8 @@ class UserOverlayMarkdownTests(unittest.TestCase):
         self.assertIn("Do not cap the number of bubbles", guard)
         self.assertIn("ZERO MARKDOWN BLOAT", guard)
         self.assertIn("HIDDEN SPAN (`~[text]`)", guard)
+        self.assertIn("NO EMOJI/MEME EXPLANATIONS", guard)
+        self.assertIn("NO HABITUAL OR REPETITIVE QUESTIONS", guard)
         self.assertIn("Master", guard)
         for forbidden in (
             "real-time IM chatroom",
