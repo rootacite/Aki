@@ -12,10 +12,13 @@ from pathlib import Path
 
 from engine.akictl.cli import main
 from engine.nighttalk import (
+    NIGHT_TALK_EXCLUDED_TARGETS,
     NIGHT_TALK_INTERVAL_SECONDS,
+    NIGHT_TALK_MAX_FIRES,
     NIGHT_TALK_PROMPT,
     NightTalkState,
     advance_nighttalk,
+    is_nighttalk_target_eligible,
     load_nighttalk_state,
     manual_nighttalk_block,
     metadata_is_nighttalk,
@@ -111,7 +114,7 @@ class NightTalkScheduleTests(unittest.TestCase):
 
     def test_inactivity_break_restarts_the_timer(self) -> None:
         armed = advance_nighttalk(
-            NightTalkState(cycle="2026-10-30", fires=1, next_roll_at=5_000.0),
+            NightTalkState(cycle="2026-10-30", fires=0, next_roll_at=5_000.0),
             now=4_000.0,
             eligible=False,
             cycle="2026-10-30",
@@ -119,7 +122,7 @@ class NightTalkScheduleTests(unittest.TestCase):
         )
         self.assertEqual(armed.action, "idle")
         self.assertIsNone(armed.state.next_roll_at)
-        self.assertEqual(armed.state.fires, 1)
+        self.assertEqual(armed.state.fires, 0)
         again = advance_nighttalk(
             armed.state,
             now=4_100.0,
@@ -147,21 +150,21 @@ class NightTalkScheduleTests(unittest.TestCase):
         self.assertEqual(step.state.next_roll_at, now + NIGHT_TALK_INTERVAL_SECONDS)
         self.assertEqual(step.state.fires, 0)
 
-    def test_fourth_success_is_not_rolled(self) -> None:
+    def test_second_success_is_not_rolled(self) -> None:
         step = advance_nighttalk(
-            NightTalkState(cycle="2026-10-30", fires=3, next_roll_at=1.0),
+            NightTalkState(cycle="2026-10-30", fires=1, next_roll_at=1.0),
             now=100.0,
             eligible=True,
             cycle="2026-10-30",
             roll=0.0,
         )
         self.assertEqual(step.action, "capped")
-        self.assertEqual(step.state.fires, 3)
+        self.assertEqual(step.state.fires, 1)
         self.assertIsNone(step.state.next_roll_at)
 
     def test_new_cycle_resets_the_count(self) -> None:
         step = advance_nighttalk(
-            NightTalkState(cycle="2026-10-30", fires=3),
+            NightTalkState(cycle="2026-10-30", fires=1),
             now=100.0,
             eligible=True,
             cycle="2026-10-31",
@@ -172,20 +175,20 @@ class NightTalkScheduleTests(unittest.TestCase):
         self.assertEqual(step.state.cycle, "2026-10-31")
 
     def test_manual_trigger_counts_only_inside_the_cycle(self) -> None:
-        full = NightTalkState(cycle="2026-10-30", fires=3)
+        full = NightTalkState(cycle="2026-10-30", fires=1)
         self.assertEqual(
             manual_nighttalk_block(full, "2026-10-30"),
-            "night talk already fired 3 times tonight",
+            "night talk already fired 1 time tonight",
         )
         self.assertEqual(manual_nighttalk_block(full, None), "")
         self.assertEqual(manual_nighttalk_block(full, "2026-10-31"), "")
         outside = note_nighttalk_delivery(
             full, cycle=None, target="Aki", fired_at="day"
         )
-        self.assertEqual(outside.fires, 3)
+        self.assertEqual(outside.fires, 1)
         self.assertEqual(outside.last_target, "Aki")
         inside = note_nighttalk_delivery(
-            NightTalkState(cycle="2026-10-29", fires=3),
+            NightTalkState(cycle="2026-10-29", fires=1),
             cycle="2026-10-30",
             target="Haru",
             fired_at="night",
@@ -274,6 +277,96 @@ class NightTalkToolTests(unittest.TestCase):
             "aki_ledger_list",
         ):
             self.assertIsNone(nighttalk_tool_decision(name), name)
+
+
+class NightTalkTargetEligibilityTests(unittest.TestCase):
+    def test_fuyu_and_natsu_are_excluded(self) -> None:
+        self.assertFalse(is_nighttalk_target_eligible(name="Fuyu", profile="fuyu"))
+        self.assertFalse(is_nighttalk_target_eligible(name="fuyu"))
+        self.assertFalse(is_nighttalk_target_eligible(profile="fuyu"))
+        self.assertFalse(is_nighttalk_target_eligible(aliases=("Fuyu",)))
+        self.assertFalse(is_nighttalk_target_eligible(aliases=("冬",)))
+        self.assertFalse(is_nighttalk_target_eligible(name="Natsu", profile="natsu"))
+        self.assertFalse(is_nighttalk_target_eligible(name="natsu"))
+        self.assertFalse(is_nighttalk_target_eligible(profile="natsu"))
+        self.assertFalse(is_nighttalk_target_eligible(aliases=("Natsu",)))
+        self.assertFalse(is_nighttalk_target_eligible(aliases=("夏",)))
+        self.assertFalse(is_nighttalk_target_eligible(aliases=("Natsu（夏）",)))
+
+    def test_aki_and_haru_are_eligible(self) -> None:
+        self.assertTrue(is_nighttalk_target_eligible(name="Aki", profile="aki"))
+        self.assertTrue(is_nighttalk_target_eligible(aliases=("秋", "小秋")))
+        self.assertTrue(
+            is_nighttalk_target_eligible(
+                name="Haru", profile="haru", aliases=("小春", "Haru（春）")
+            )
+        )
+        self.assertTrue(is_nighttalk_target_eligible())
+
+    def test_max_fires_is_one(self) -> None:
+        self.assertEqual(NIGHT_TALK_MAX_FIRES, 1)
+
+
+class NightTalkCandidateExclusionTests(unittest.TestCase):
+    def test_candidates_filter_out_fuyu_and_natsu(self) -> None:
+        from unittest.mock import MagicMock
+        from engine.akid.proactive import ProactiveMixin
+        from engine.live_context import ChannelMember
+
+        class DummyServer(ProactiveMixin):
+            def __init__(self) -> None:
+                self.config = MagicMock()
+                self.config.profile = "aki"
+                self.config.channel_name = "Aki"
+                self.config.channel_aliases = ("Aki", "秋")
+
+            def _nighttalk_profile_sockets(self) -> dict[str, tuple[str, Path]]:
+                return {
+                    "fuyu": ("fuyu", Path("/run/user/1000/aki/fuyu.sock")),
+                    "haru": ("haru", Path("/run/user/1000/aki/haru.sock")),
+                    "natsu": ("natsu", Path("/run/user/1000/aki/natsu.sock")),
+                }
+
+            def _channel_member_views(self) -> list[ChannelMember]:
+                return [
+                    ChannelMember(id="fuyu", name="Fuyu", aliases=("Fuyu", "冬")),
+                    ChannelMember(id="haru", name="Haru", aliases=("Haru", "小春")),
+                    ChannelMember(id="natsu", name="Natsu", aliases=("Natsu", "夏")),
+                ]
+
+        server = DummyServer()
+        candidates = server._nighttalk_candidates()
+        names = [c["name"] for c in candidates]
+        profiles = [c["profile"] for c in candidates]
+
+        self.assertIn("Aki", names)
+        self.assertIn("Haru", names)
+        self.assertNotIn("Fuyu", names)
+        self.assertNotIn("Natsu", names)
+        self.assertNotIn("fuyu", profiles)
+        self.assertNotIn("natsu", profiles)
+
+    def test_enqueue_nighttalk_rejects_excluded_profile(self) -> None:
+        from unittest.mock import MagicMock
+        from engine.akid.proactive import ProactiveMixin
+
+        class DummyServer(ProactiveMixin):
+            def __init__(self, profile: str, channel_name: str) -> None:
+                self.config = MagicMock()
+                self.config.profile = profile
+                self.config.channel_name = channel_name
+                self.config.channel_aliases = (channel_name,)
+                self._solo_session = None
+
+        fuyu_server = DummyServer("fuyu", "Fuyu")
+        res_fuyu = fuyu_server._enqueue_nighttalk_turn()
+        self.assertFalse(res_fuyu["ok"])
+        self.assertIn("excluded", res_fuyu["error"])
+
+        natsu_server = DummyServer("natsu", "Natsu")
+        res_natsu = natsu_server._enqueue_nighttalk_turn()
+        self.assertFalse(res_natsu["ok"])
+        self.assertIn("excluded", res_natsu["error"])
 
 
 class NightTalkCommandTests(unittest.TestCase):

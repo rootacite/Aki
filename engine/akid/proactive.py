@@ -19,6 +19,7 @@ from engine.nighttalk import (
     NightTalkState,
     advance_nighttalk,
     fires_for_cycle,
+    is_nighttalk_target_eligible,
     load_nighttalk_state,
     manual_nighttalk_block,
     night_cycle_key,
@@ -581,6 +582,16 @@ class ProactiveMixin:
 
 
     def _enqueue_nighttalk_turn(self) -> dict[str, Any]:
+        if not is_nighttalk_target_eligible(
+            name=self.config.channel_name,
+            profile=self.config.profile,
+            aliases=self.config.channel_aliases,
+        ):
+            return {
+                "ok": False,
+                "error": f"{self.config.channel_name or self.config.profile} is excluded from night talk",
+                "profile": self.config.profile,
+            }
         if self._solo_session is not None:
             return {
                 "ok": False,
@@ -631,14 +642,20 @@ class ProactiveMixin:
 
 
     def _nighttalk_candidates(self) -> list[dict[str, Any]]:
-        candidates: list[dict[str, Any]] = [
-            {
-                "profile": self.config.profile,
-                "name": self.config.channel_name,
-                "local": True,
-                "socket": None,
-            }
-        ]
+        candidates: list[dict[str, Any]] = []
+        if is_nighttalk_target_eligible(
+            name=self.config.channel_name,
+            profile=self.config.profile,
+            aliases=self.config.channel_aliases,
+        ):
+            candidates.append(
+                {
+                    "profile": self.config.profile,
+                    "name": self.config.channel_name,
+                    "local": True,
+                    "socket": None,
+                }
+            )
         sockets = self._nighttalk_profile_sockets()
         seen = {self.config.profile}
         for member in self._channel_member_views():
@@ -657,6 +674,12 @@ class ProactiveMixin:
             if profile in seen:
                 continue
             seen.add(profile)
+            if not is_nighttalk_target_eligible(
+                name=member.name,
+                profile=profile,
+                aliases=member.aliases,
+            ):
+                continue
             candidates.append(
                 {
                     "profile": profile,

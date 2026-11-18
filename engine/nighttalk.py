@@ -10,7 +10,7 @@ import json
 from dataclasses import dataclass, replace
 from datetime import datetime, time as dt_time, timedelta
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from engine.aki_config import atomic_write
 from engine.channel_prompt import USERNAME_PLACEHOLDER, render_username_template
@@ -18,11 +18,15 @@ from engine.execution_policy import (
     LOCK_ACQUIRE_TOOL,
     is_read_only_tool,
 )
+from engine.member_profile import canonical_name
 
 NIGHT_TALK_INTERVAL_SECONDS = 30 * 60
-NIGHT_TALK_MAX_FIRES = 3
+NIGHT_TALK_MAX_FIRES = 1
 NIGHT_TALK_PROBABILITY = 0.5
 NIGHT_TALK_VERSION = 1
+NIGHT_TALK_EXCLUDED_TARGETS: frozenset[str] = frozenset(
+    {"fuyu", "natsu", "冬", "夏"}
+)
 
 NIGHT_TALK_PROMPT = (
     "现在是安静的夜晚，${{USERNAME}}非活跃，你可以回顾一下今天，"
@@ -38,7 +42,7 @@ NIGHTTALK_READONLY = (
     "NIGHTTALK_READONLY: night talk may only call read-only tools. "
     "Do not retry; end this turn or reply with [NO_REPLY]."
 )
-NIGHTTALK_CAP_ERROR = "night talk already fired 3 times tonight"
+NIGHTTALK_CAP_ERROR = "night talk already fired 1 time tonight"
 
 
 @dataclass
@@ -64,7 +68,7 @@ def night_cycle_key(
 
     A window that does not cross midnight uses the local date. A window that
     does cross midnight uses the date on which that window started, so the
-    3-fire cap does not reset at 00:00.
+    1-fire cap does not reset at 00:00.
     """
     current = local.time()
     if start <= end:
@@ -76,6 +80,33 @@ def night_cycle_key(
     if current < end:
         return (local.date() - timedelta(days=1)).isoformat()
     return None
+
+
+def is_nighttalk_target_eligible(
+    name: str | None = None,
+    profile: str | None = None,
+    aliases: Iterable[str] = (),
+    *,
+    excluded: Iterable[str] = NIGHT_TALK_EXCLUDED_TARGETS,
+) -> bool:
+    """Return whether an agent target may be picked for night talk.
+
+    Fuyu and Natsu are excluded from being selected by night talk.
+    """
+    excluded_set = {canonical_name(item) for item in excluded if item}
+    labels = {
+        label
+        for item in (name, profile, *aliases)
+        if item and (label := canonical_name(item))
+    }
+    if not labels:
+        return True
+    for label in labels:
+        if label in excluded_set:
+            return False
+        if any(ex in label for ex in ("fuyu", "natsu")):
+            return False
+    return True
 
 
 def render_nighttalk_prompt(username: str) -> str:
