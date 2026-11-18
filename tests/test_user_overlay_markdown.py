@@ -123,6 +123,7 @@ class UserOverlayMarkdownTests(unittest.TestCase):
         self.assertIn("HIDDEN SPAN (`~[text]`)", guard)
         self.assertIn("NO EMOJI/MEME EXPLANATIONS", guard)
         self.assertIn("NO HABITUAL OR REPETITIVE QUESTIONS", guard)
+        self.assertIn("EMOJI USAGE ENCOURAGED", guard)
         self.assertIn("blank lines (press Enter twice)", guard)
         self.assertIn("NEVER output literal", guard)
         self.assertIn("break them into a few short message bubbles", guard)
@@ -142,6 +143,7 @@ class UserOverlayMarkdownTests(unittest.TestCase):
         self.assertIn("HIDDEN SPAN (`~[text]`)", guard)
         self.assertIn("NO EMOJI/MEME EXPLANATIONS", guard)
         self.assertIn("NO HABITUAL OR REPETITIVE QUESTIONS", guard)
+        self.assertIn("EMOJI USAGE ENCOURAGED", guard)
         self.assertIn("Master", guard)
         for forbidden in (
             "real-time IM chatroom",

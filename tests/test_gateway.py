@@ -2053,8 +2053,10 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("# format-guard (STRICT ENFORCEMENT)", mid_text)
         self.assertEqual(mid_text.count("# format-guard"), 1)
         self.assertIn("WAKE TAG CHECK", mid_text)
+        self.assertIn("published message.", mid_text)
+        self.assertIn("EMOJI USAGE ENCOURAGED", mid_text)
         self.assertTrue(
-            mid_text.rstrip().endswith("published message.")
+            mid_text.rstrip().endswith("do not output a long paragraph.")
         )
         self.assertNotIn("current only", mid_text)
         self.assertIn("history only", mid_text)

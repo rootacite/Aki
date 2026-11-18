@@ -198,7 +198,9 @@ def render_channel_policy(
         lines.extend(
             [
                 '<emoji-catalog version="1">',
-                "<usage>When an emoji below captures your thought and saves words, "
+                "<usage>Using emojis in chat is encouraged: if you feel an emoji alone "
+                "conveys what you want to say, do not output a long paragraph. "
+                "When an emoji below captures your thought and saves words, "
                 "output `#[name:desc]` directly (no backticks, quotes, or code blocks). "
                 "`name` MUST match the list below; `desc` is a brief semantic label "
                 "without `]` or newlines. A tag stands alone as a full sentence/paragraph "
@@ -253,7 +255,9 @@ def render_solo_policy(
         "images in older messages, call ViewImage on their path. To send an image, "
         "write `#[/absolute/path/to/image]` directly in your reply.</image-rules>",
         _HIDDEN_SPAN_RULE,
-        "<emoji-rules>When an emoji captures your thought and saves words, output "
+        "<emoji-rules>Using emojis in chat is encouraged: if you feel an emoji alone "
+        "conveys what you want to say, do not output a long paragraph. "
+        "When an emoji captures your thought and saves words, output "
         "`#[name:desc]` directly (no backticks, quotes, or code blocks). `name` MUST "
         "match the catalog when one is listed; `desc` is a brief semantic label "
         "without `]` or newlines. A tag stands alone as a full sentence/paragraph "
@@ -444,6 +448,8 @@ def render_user_format_guard(user_name: str, *, solo: bool = False) -> str:
                 "6. **NO HABITUAL OR REPETITIVE QUESTIONS**: Do not repeatedly ask the same "
                 "question at the end of a reply, and do not pose a question in every single "
                 "reply. Conclude thoughts naturally without forced inquiries.",
+                "7. **EMOJI USAGE ENCOURAGED**: Using emojis in chat is encouraged. "
+                "If you feel an emoji alone conveys what you want to say, do not output a long paragraph.",
             ]
         )
     return "\n".join(
@@ -475,6 +481,8 @@ def render_user_format_guard(user_name: str, *, solo: bool = False) -> str:
             "7. **NO HABITUAL OR REPETITIVE QUESTIONS**: Do not repeatedly ask the same "
             "question at the end of a reply, and do not pose a question in every single "
             "reply. Conclude thoughts naturally without forced inquiries.",
+            "8. **EMOJI USAGE ENCOURAGED**: Using emojis in chat is encouraged. "
+            "If you feel an emoji alone conveys what you want to say, do not output a long paragraph.",
         ]
     )
 

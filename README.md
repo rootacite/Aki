@@ -423,7 +423,7 @@ If nothing to say, output [NO_REPLY].
 | D1 | `channel-transcript` | 群聊 | 提供频道可见历史，含其他成员发言、附件路径、seq、时间。独处时改放 system 侧并冻结 |
 | D2 | `live-context` / `runtime-context` | 始终 | 提供 MemFS、MCP、时间、窗口、进程、shell 历史、截图、生活账本 |
 | D3 | `turn-control` | 群聊 | 当前回合的动作权限、回复预算、执行归属、等待规则。独处换成 `# wait-user` |
-| D4 | `format-guard` | 始终 | 实际请求中唯一的格式守卫。群聊使用严格 7 条；独处使用同一块名下的宽松 6 条 |
+| D4 | `format-guard` | 始终 | 实际请求中唯一的格式守卫。群聊使用严格 8 条；独处使用同一块名下的宽松 7 条 |
 | D5 | `wait-user` | 独处 | 独处等待规则；位于 `format-guard` 之后 |
 | E | MQTT 信封 / 用户文本 | 始终 | 真正的用户消息 |
 
@@ -509,7 +509,7 @@ session 在云端模型里只显示固定占位符，summary 和正文都不会�
 | `## Wait Other` | 必须等待的成员列表；要求最终回复前调用一次 `wait_other` |
 | `## Wait User` | 仅用户触发的消息允许 `wait_user`；agent 触发或 night-talk 禁止 |
 
-群聊 `format-guard` 固定 7 条：
+群聊 `format-guard` 固定 8 条：
 
 1. 对话简短，跟随用户节奏，不主动长篇讲课。
 2. 多条想法用 `\n\n` 拆成少量聊天气泡，不规定固定数量。
@@ -518,8 +518,9 @@ session 在云端模型里只显示固定占位符，summary 和正文都不会�
 5. `~[text]` 不在 Tokifactor 窗口显示；第一个 `]` 结束；原文仍留在已发布消息里。
 6. 不主动解释用户或其他成员发送的表情包/梗图，领会意思并自然互动即可。
 7. 不在回复末尾重复相同问题，也不要每轮回复都抛出问题。
+8. 鼓励在聊天中使用表情包；若一个表情足以表达内容，不输出大段文字。
 
-独处复用同一个 `# format-guard` 块，固定 6 条，不再存在 `solo-format-guard`：
+独处复用同一个 `# format-guard` 块，固定 7 条，不再存在 `solo-format-guard`：
 
 1. 短句为主，跟随用户节奏；不设固定回复长度。
 2. 不同想法可用 `\n\n` 分气泡，不限制气泡数量。
@@ -527,6 +528,7 @@ session 在云端模型里只显示固定占位符，summary 和正文都不会�
 4. `~[text]` 不在 Tokifactor 窗口显示；第一个 `]` 结束；原文仍留在已发布消息里。
 5. 不主动解释用户发送的表情包/梗图，领会意思并自然互动即可。
 6. 不在回复末尾重复相同问题，也不要每轮回复都抛出问题。
+7. 鼓励在聊天中使用表情包；若一个表情足以表达内容，不输出大段文字。
 
 ### MQTT 用户消息信封
 
@@ -592,7 +594,7 @@ phase: final
 - **历史双轨**：Letta 自身的 conversation history 是一条线；`channel-transcript` 是频道全员可见历史，来源、附件、seq 更完整。
 - **不可信边界**：花名册描述、频道历史、solo 记忆、live context 都明确标记为 untrusted；`channel-identity` 的描述则标记为 `local-config`。
 - **权限多重强化**：执行锁、专属工具和唤醒规则在 `tool-ownership`、`channel-policy`、`turn-control`、`format-guard` 中多处重复，这是为了降低模型漏规则的概率。
-- **格式守卫单一入口**：基础 prompt 不再保存 Format Guard；每次请求只在 user prefix 注入一个 `# format-guard`。群聊使用严格 7 条，独处使用宽松 6 条，模式切换直接替换该块内容。
+- **格式守卫单一入口**：基础 prompt 不再保存 Format Guard；每次请求只在 user prefix 注入一个 `# format-guard`。群聊使用严格 8 条，独处使用宽松 7 条，模式切换直接替换该块内容。
 - **记忆不是即时生效**：核心记忆修改只影响下一次编译，不会改变当前回合的 system prompt。
 - **Letta reminder 去重**：patch `0008` 会剥离环境、agent info、MCP server、permission mode 四类 Letta 自动 reminder，因为 Aki 已经用 `runtime-context` / `live-context` / `channel-policy` 自己渲染了这些信息；其他功能性 reminder 保留。
 
