@@ -40,6 +40,7 @@ from .support import (
     _reasoning_call,
     _rpc_call,
     _socket_from,
+    _trigger_call,
 )
 
 from .access import pkg
@@ -67,6 +68,7 @@ COMMANDS = {
     "model",
     "solo",
     "nighttalk",
+    "trigger",
     "monitor",
     "help",
 }
@@ -84,7 +86,7 @@ RETIRED_COMMANDS = {
 
 HELP_TEXT = (
     "usage: akictl [--profile NAME] [profile] <command> [options]\n"
-    "       akictl [chat|status|health|history|allow|disallow|allowlist|memory|mqtt|mcp|model|reasoning|avatar|identity|soft_reset|username|set-username|recompile|compact|solo|nighttalk|help] [options]\n"
+    "       akictl [chat|status|health|history|allow|disallow|allowlist|memory|mqtt|mcp|model|reasoning|avatar|identity|soft_reset|username|set-username|recompile|compact|solo|nighttalk|trigger|help] [options]\n"
     "\n"
     "  akictl <profile> up|down|restart|status|logs   manage one profile service\n"
     "  akictl profiles            list ~/.aki profiles and service state\n"
@@ -127,6 +129,9 @@ HELP_TEXT = (
     "  akictl solo status         show the active solo session\n"
     "  akictl solo off            end solo mode\n"
     "  akictl nighttalk           immediately activate one random night talk\n"
+    "  akictl trigger [status]    show Aki presence trigger switches (default off)\n"
+    "  akictl trigger <work|return|late_night|all> on|off\n"
+    "                             toggle long-use, user-return, or late-night trigger\n"
     "  akictl monitor             TUI monitor dashboard for live API calls and agents\n"
     "  akictl up | down | restart manage the default profile service\n"
     "  akictl logs                show profile service logs\n"
@@ -306,6 +311,23 @@ def _mcp(args: argparse.Namespace, profile: str = "aki") -> int:
         client.close()
 
 
+def _trigger(args: argparse.Namespace, profile: str = "aki") -> int:
+    socket_path = _socket_from(args, profile)
+    try:
+        client = _connect(socket_path, json_mode=False)
+    except (OSError, RpcError, ConnectionError) as exc:
+        pkg().print(f"cannot connect to akid at {socket_path}: {exc}", file=sys.stderr)
+        return 1
+    try:
+        _print_json(_trigger_call(client, list(args.trigger_args)))
+        return 0
+    except (RpcError, ConnectionError, TimeoutError, ValueError) as exc:
+        _print_error(exc)
+        return 1
+    finally:
+        client.close()
+
+
 
 def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--socket", help="Unix socket path")
@@ -469,6 +491,21 @@ def build_parsers() -> dict[str, argparse.ArgumentParser]:
     )
     _add_common(parser)
     parsers["nighttalk"] = parser
+    parser = argparse.ArgumentParser(
+        prog="akictl trigger",
+        description=(
+            "Show or toggle Aki presence triggers (work: long device usage, "
+            "return: user return after away, late_night: late-night active reminder, "
+            "all: all three; all default off)"
+        ),
+    )
+    _add_common(parser)
+    parser.add_argument(
+        "trigger_args",
+        nargs="*",
+        help="[status] | <work|return|late_night|all> [on|off|status]",
+    )
+    parsers["trigger"] = parser
     parser = argparse.ArgumentParser(prog="akictl help")
     parser.add_argument("help_command", nargs="?")
     parsers["help"] = parser
@@ -613,6 +650,14 @@ def main(argv: list[str] | None = None, *, default_command: str = "chat") -> int
             )
             return 2
         return pkg()._management(args, "aki.nighttalk.trigger", profile="aki")
+    if command == "trigger":
+        if explicit_profile and profile != "aki":
+            pkg().print(
+                "presence triggers are only supported by the aki profile; run akictl trigger ...",
+                file=sys.stderr,
+            )
+            return 2
+        return _trigger(args, profile="aki")
     if command == "memory":
         return _memory(args, profile)
     if command == "mqtt":

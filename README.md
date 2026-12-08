@@ -176,6 +176,8 @@ akictl natsu chat
 | `akictl compact` | 压缩上下文并整理记忆 |
 | `akictl reasoning set low --solo` | 设置 solo conversation 的 reasoning effort，不影响群聊 |
 | `akictl soft_reset <agent> [--solo]` | 清空指定智能体的群聊或 solo turns（先备份；保留频道记录与 solo memory） |
+| `akictl trigger [status]` | 查看 Aki 主动触发器开关（`work`/`return`/`late_night`，默认全关） |
+| `akictl trigger <work\|return\|late_night\|all> on\|off` | 开关长时间使用设备、用户回归或深夜主动提醒 |
 
 更完整的 REPL 命令和服务管理见 [进阶使用](docref/advanced-usage.md)。对话入口只有 MQTT；
 `akictl chat` 会以本机唯一的真人身份发送频道消息。`bin/aki`、`aki.chat.*` 和 KDE widget

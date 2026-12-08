@@ -25,6 +25,7 @@ from .types import (
     DEFAULT_WORK_REPEAT_SECONDS,
     DEFAULT_WORK_WARN_SECONDS,
     MAX_SAMPLE_GAP_SECONDS,
+    PRESENCE_TRIGGER_KINDS,
     PRESENCE_VERSION,
     PresenceTrigger,
     _date_key,
@@ -47,12 +48,14 @@ class PresenceMonitor:
         idle_reset_seconds: int = DEFAULT_IDLE_RESET_SECONDS,
         work_warn_seconds: int = DEFAULT_WORK_WARN_SECONDS,
         work_repeat_seconds: int = DEFAULT_WORK_REPEAT_SECONDS,
+        work_enabled: bool = False,
         night_start: str = DEFAULT_NIGHT_START,
         night_end: str = DEFAULT_NIGHT_END,
         night_history_days: int = DEFAULT_NIGHT_HISTORY_DAYS,
         late_night_enabled: bool = False,
         return_idle_seconds: int = DEFAULT_RETURN_IDLE_SECONDS,
         return_debounce_seconds: int = DEFAULT_RETURN_DEBOUNCE_SECONDS,
+        return_enabled: bool = False,
         logger: logging.Logger | None = None,
     ) -> None:
         self.state_path = Path(state_path).expanduser()
@@ -61,12 +64,14 @@ class PresenceMonitor:
         self.idle_reset_seconds = max(1, int(idle_reset_seconds))
         self.work_warn_seconds = max(60, int(work_warn_seconds))
         self.work_repeat_seconds = max(60, int(work_repeat_seconds))
+        self.work_enabled = bool(work_enabled)
         self.night_start = parse_clock(night_start, DEFAULT_NIGHT_START)
         self.night_end = parse_clock(night_end, DEFAULT_NIGHT_END)
         self.night_history_days = max(1, int(night_history_days))
         self.late_night_enabled = bool(late_night_enabled)
         self.return_idle_seconds = max(60, int(return_idle_seconds))
         self.return_debounce_seconds = max(0, int(return_debounce_seconds))
+        self.return_enabled = bool(return_enabled)
         self.logger = logger or logging.getLogger("akid.presence")
         self._stop = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -83,6 +88,31 @@ class PresenceMonitor:
     @property
     def state(self) -> dict[str, Any]:
         return dict(self._state)
+
+    def trigger_states(self) -> dict[str, bool]:
+        return {
+            "work": self.work_enabled,
+            "return": self.return_enabled,
+            "late_night": self.late_night_enabled,
+        }
+
+    def set_trigger_enabled(self, kind: str, enabled: bool) -> bool:
+        normalized = str(kind or "").strip().lower().replace("-", "_")
+        if normalized not in PRESENCE_TRIGGER_KINDS:
+            raise ValueError(f"unknown presence trigger: {kind}")
+        target = bool(enabled)
+        attr = f"{normalized}_enabled"
+        before = bool(getattr(self, attr))
+        setattr(self, attr, target)
+        if normalized == "return":
+            if target and not before and self._state.get("last_active") is False:
+                # Never turn an idle period that started while return was
+                # disabled into an immediate return notification on resume.
+                self._state["return_suppressed"] = True
+            elif not target:
+                self._state["return_candidate_since"] = None
+                self._state["return_resume_idle_seconds"] = None
+        return before != target
 
     def _load_state(self) -> dict[str, Any]:
         default = {
@@ -177,7 +207,12 @@ class PresenceMonitor:
             previous["last_active_at"] = now_iso(clock)
 
             idle_started = previous.get("last_idle_started_at")
-            if idle_started:
+            if not self.return_enabled:
+                previous["last_idle_started_at"] = None
+                previous["return_candidate_since"] = None
+                previous["return_resume_idle_seconds"] = None
+                previous["return_suppressed"] = False
+            elif idle_started:
                 # Freeze the idle duration at the moment activity resumes.
                 # A short pause must never become a "return" just because the
                 # user keeps working afterwards.
@@ -234,7 +269,7 @@ class PresenceMonitor:
             next_threshold = float(
                 previous.get("next_work_threshold") or self.work_warn_seconds
             )
-            if active_seconds >= next_threshold:
+            if self.work_enabled and active_seconds >= next_threshold:
                 triggers.append(
                     PresenceTrigger(
                         "work",
@@ -393,7 +428,10 @@ class PresenceMonitor:
             "valid": sample.valid if sample is not None else None,
             "last_sample_at": self._state.get("last_sample_at"),
             "last_trigger": self._state.get("last_trigger"),
+            "work_enabled": self.work_enabled,
+            "return_enabled": self.return_enabled,
             "late_night_enabled": self.late_night_enabled,
+            "triggers": self.trigger_states(),
             "late_night_dates": list(self._state.get("late_night_dates") or []),
             "last_error": self.last_error,
         }

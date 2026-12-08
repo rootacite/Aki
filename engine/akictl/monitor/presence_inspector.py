@@ -8,9 +8,27 @@ from pathlib import Path
 from typing import Any
 
 
+def _load_trigger_switches() -> dict[str, bool]:
+    from engine.aki_config import load_config
+
+    conf_path = Path.home() / ".aki" / "aki.conf"
+    if not conf_path.is_file():
+        return {"work": False, "return": False, "late_night": False}
+    try:
+        cfg = load_config(conf_path, profile="aki")
+        return {
+            "work": bool(cfg.presence_work_enabled),
+            "return": bool(cfg.presence_return_enabled),
+            "late_night": bool(cfg.presence_late_night_enabled),
+        }
+    except Exception:
+        return {"work": False, "return": False, "late_night": False}
+
+
 def load_presence_status() -> dict[str, Any]:
     """Load user presence and late night activity from ~/.aki/presence/aki.json."""
     path = Path.home() / ".aki" / "presence" / "aki.json"
+    triggers = _load_trigger_switches()
     if not path.is_file():
         return {
             "active_seconds": 0,
@@ -20,6 +38,7 @@ def load_presence_status() -> dict[str, Any]:
             "idle_seconds": 0,
             "late_night_dates": [],
             "next_work_threshold": 7200,
+            "triggers": triggers,
         }
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -34,9 +53,10 @@ def load_presence_status() -> dict[str, Any]:
             "idle_seconds": int(facts.get("idle_seconds") or 0),
             "late_night_dates": list(data.get("late_night_dates") or []),
             "next_work_threshold": float(data.get("next_work_threshold") or 7200),
+            "triggers": triggers,
         }
     except Exception:
-        return {}
+        return {"triggers": triggers}
 
 
 def load_execution_lock_status() -> dict[str, Any]:

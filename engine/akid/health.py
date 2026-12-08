@@ -128,6 +128,10 @@ class HealthMixin:
             return self._enqueue_nighttalk_turn(), None
         if method == "aki.nighttalk.trigger":
             return await self._nighttalk_trigger(), None
+        if method == "aki.trigger.status":
+            return self._trigger_status(), None
+        if method == "aki.trigger.set":
+            return await self._trigger_set(request.params), None
         raise RpcError(ErrorCode.METHOD_NOT_FOUND, f"unknown method: {method}")
 
 

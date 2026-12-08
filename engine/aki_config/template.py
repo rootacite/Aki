@@ -100,6 +100,8 @@ poll_seconds = 15
 idle_reset_seconds = 300
 work_warn_seconds = 7200
 work_repeat_seconds = 3600
+# 长时间连续使用设备提醒；默认关闭。
+work = false
 night_start = 00:30
 night_end = 05:30
 night_history_days = 30
@@ -107,6 +109,8 @@ night_history_days = 30
 late_night = false
 return_idle_seconds = 2700
 return_debounce_seconds = 10
+# 暂离后回归提醒；默认关闭。
+return = false
 
 [solo]
 transcript_budget_tokens = 65536
@@ -299,6 +303,8 @@ poll_seconds = 15
 idle_reset_seconds = 300
 work_warn_seconds = 7200
 work_repeat_seconds = 3600
+# 长时间连续使用设备提醒；默认关闭。
+work = false
 night_start = 00:30
 night_end = 05:30
 night_history_days = 30
@@ -306,6 +312,8 @@ night_history_days = 30
 late_night = false
 return_idle_seconds = 2700
 return_debounce_seconds = 10
+# 暂离后回归提醒；默认关闭。
+return = false
 
 [solo]
 transcript_budget_tokens = 65536
@@ -437,6 +445,8 @@ poll_seconds = 15
 idle_reset_seconds = 300
 work_warn_seconds = 7200
 work_repeat_seconds = 3600
+# 长时间连续使用设备提醒；默认关闭。
+work = false
 night_start = 00:30
 night_end = 05:30
 night_history_days = 30
@@ -444,6 +454,8 @@ night_history_days = 30
 late_night = false
 return_idle_seconds = 2700
 return_debounce_seconds = 10
+# 暂离后回归提醒；默认关闭。
+return = false
 
 [solo]
 transcript_budget_tokens = 65536

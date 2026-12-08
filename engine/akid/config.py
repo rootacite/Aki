@@ -145,12 +145,14 @@ class GatewayConfig:
     presence_idle_reset_seconds: int = 300
     presence_work_warn_seconds: int = 7200
     presence_work_repeat_seconds: int = 3600
+    presence_work_enabled: bool = False
     presence_night_start: str = "00:30"
     presence_night_end: str = "05:30"
     presence_night_history_days: int = 30
     presence_late_night_enabled: bool = False
     presence_return_idle_seconds: int = 2700
     presence_return_debounce_seconds: int = 10
+    presence_return_enabled: bool = False
     solo_state: Path | None = None
     solo_memory_path: Path | None = None
     presence_state: Path | None = None

@@ -161,6 +161,26 @@ class AkiConfigTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             load_config(self.path)
 
+    def test_presence_triggers_default_off_and_validate(self) -> None:
+        atomic_write(self.path, template_text())
+        cfg = load_config(self.path)
+        self.assertFalse(cfg.presence_work_enabled)
+        self.assertFalse(cfg.presence_return_enabled)
+        self.assertFalse(cfg.presence_late_night_enabled)
+
+        for key in ("work", "return", "late_night"):
+            set_key(self.path, "presence", key, "true")
+        enabled = load_config(self.path)
+        self.assertTrue(enabled.presence_work_enabled)
+        self.assertTrue(enabled.presence_return_enabled)
+        self.assertTrue(enabled.presence_late_night_enabled)
+
+        for key in ("work", "return", "late_night"):
+            atomic_write(self.path, template_text())
+            set_key(self.path, "presence", key, "invalid")
+            with self.assertRaises(ConfigError):
+                load_config(self.path)
+
     def test_listen_must_be_loopback(self) -> None:
         atomic_write(self.path, template_text())
         set_key(self.path, "proxy", "listen", "0.0.0.0:7721")

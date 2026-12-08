@@ -572,9 +572,10 @@ Aki 是一个有持续身份、能自主整理记忆、可长期陪伴用户的 
   `~/.aki/ledger/aki.json`（文件 ≤16384 UTF-8 字节，单条正文 ≤1024 字节，FIFO 淘汰）、
   `~/.aki/presence/aki.json`（工作/深夜/归来触发器状态）、
   `~/.aki/nighttalk/aki.json`（当晚夜话成功次数与下一次抽签时间）。
-- 主动触发器：logind 活动采样；连续工作 2 小时后首次唤醒、之后每小时；00:30–05:30
-  每夜最多一次（熬夜提醒，默认关闭；在 `[presence]` 设置 `late_night = true` 开启）；
-  空闲 45 分钟后归来唤醒，10 秒防抖且启动/重启后首次过渡抑制。
+- 主动触发器：logind 活动采样；连续工作 2 小时后首次唤醒、之后每小时（长时间使用设备提醒 `work`，默认关闭；在 `[presence]` 设置 `work = true` 或执行 `akictl trigger work on` 开启）；00:30–05:30
+  每夜最多一次（熬夜提醒 `late_night`，默认关闭；在 `[presence]` 设置 `late_night = true` 或执行 `akictl trigger late_night on` 开启）；
+  空闲 45 分钟后归来唤醒，10 秒防抖且启动/重启后首次过渡抑制（用户回归提醒 `return`，默认关闭；在 `[presence]` 设置 `return = true` 或执行 `akictl trigger return on` 开启）。
+  三者均默认关闭，可通过 `akictl trigger [status]` 与 `akictl trigger <work|return|late_night|all> on|off` 实时切换并持久化。
   主动提醒走频道 final 输出（`wake=user`）并镜像桌面气泡，不唤醒其他智能体。
 - 夜话：用户非活跃且处于 `[presence]` 深夜窗口（默认 00:30–05:30，含起点、不含终点）时，
   只由 Aki profile 抽签。条件持续成立满 30 分钟才抽一次，命中概率 50%；中断后重新计时。

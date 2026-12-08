@@ -17,6 +17,8 @@ from pathlib import Path
 
 PRESENCE_VERSION = 1
 
+PRESENCE_TRIGGER_KINDS = ("work", "return", "late_night")
+
 DEFAULT_POLL_SECONDS = 15
 
 DEFAULT_IDLE_RESET_SECONDS = 300

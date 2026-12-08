@@ -30,8 +30,10 @@ class PresenceTests(unittest.TestCase):
             Path(self.tempdir.name) / "presence.json",
             work_warn_seconds=7200,
             work_repeat_seconds=3600,
+            work_enabled=True,
             return_idle_seconds=2700,
             return_debounce_seconds=10,
+            return_enabled=True,
             night_start="00:30",
             night_end="05:30",
             night_history_days=30,
@@ -114,6 +116,97 @@ class PresenceTests(unittest.TestCase):
         self.assertFalse(monitor.status()["late_night_enabled"])
         self.assertEqual(monitor.status()["late_night_dates"], [])
 
+    def test_all_triggers_are_off_by_default(self) -> None:
+        monitor = PresenceMonitor(
+            Path(self.tempdir.name) / "all-off.json",
+            work_warn_seconds=7200,
+            work_repeat_seconds=3600,
+            return_idle_seconds=2700,
+            return_debounce_seconds=10,
+            night_start="00:30",
+            night_end="05:30",
+        )
+        start = local_epoch(2026, 10, 24, 1, 0)
+        triggers = list(monitor.process_sample(active(start), now=start))
+        current = start
+        for _ in range(120):
+            current += 60
+            triggers.extend(monitor.process_sample(active(current), now=current))
+        idle_at = current + 10
+        triggers.extend(monitor.process_sample(idle(idle_at), now=idle_at))
+        return_at = idle_at + 2710
+        triggers.extend(monitor.process_sample(active(return_at), now=return_at))
+        triggers.extend(
+            monitor.process_sample(active(return_at + 10), now=return_at + 10)
+        )
+        self.assertEqual(triggers, [])
+        status = monitor.status()
+        self.assertFalse(status["work_enabled"])
+        self.assertFalse(status["return_enabled"])
+        self.assertFalse(status["late_night_enabled"])
+        self.assertEqual(
+            status["triggers"],
+            {"work": False, "return": False, "late_night": False},
+        )
+        self.assertEqual(monitor.layer_status(now=return_at + 10)["activeSeconds"], 10)
+
+    def test_toggling_triggers_at_runtime(self) -> None:
+        monitor = PresenceMonitor(
+            Path(self.tempdir.name) / "toggle.json",
+            work_warn_seconds=120,
+            work_repeat_seconds=60,
+            return_idle_seconds=120,
+            return_debounce_seconds=10,
+            night_start="00:30",
+            night_end="05:30",
+        )
+        start = local_epoch(2026, 10, 24, 1, 0)
+        monitor.process_sample(active(start), now=start)
+        monitor.process_sample(active(start + 60), now=start + 60)
+        monitor.process_sample(active(start + 120), now=start + 120)
+        self.assertEqual(monitor.last_triggers, [])
+
+        self.assertTrue(monitor.set_trigger_enabled("work", True))
+        self.assertFalse(monitor.set_trigger_enabled("work", True))
+        work_triggers = monitor.process_sample(active(start + 130), now=start + 130)
+        self.assertEqual([t.kind for t in work_triggers], ["work"])
+
+        self.assertTrue(monitor.set_trigger_enabled("late_night", True))
+        night_triggers = monitor.process_sample(active(start + 140), now=start + 140)
+        self.assertEqual([t.kind for t in night_triggers], ["late_night"])
+
+        # Enabling return while already idle suppresses the pre-existing idle
+        # period, then fires on the next idle -> return cycle.
+        monitor.process_sample(idle(start + 150), now=start + 150)
+        self.assertTrue(monitor.set_trigger_enabled("return", True))
+        self.assertEqual(
+            [
+                t.kind
+                for t in monitor.process_sample(
+                    active(start + 400), now=start + 400
+                )
+            ],
+            [],
+        )
+        self.assertEqual(
+            [
+                t.kind
+                for t in monitor.process_sample(
+                    active(start + 410), now=start + 410
+                )
+            ],
+            [],
+        )
+        monitor.process_sample(idle(start + 420), now=start + 420)
+        monitor.process_sample(active(start + 600), now=start + 600)
+        ret_triggers = monitor.process_sample(
+            active(start + 610), now=start + 610
+        )
+        self.assertEqual([t.kind for t in ret_triggers], ["return"])
+
+        with self.assertRaises(ValueError):
+            monitor.set_trigger_enabled("unknown", True)
+
     def test_return_requires_debounce(self) -> None:
         start = local_epoch(2026, 10, 24, 8, 0)
         self.monitor.process_sample(active(start), now=start)
@@ -193,6 +286,7 @@ class PresenceTests(unittest.TestCase):
             state_path,
             return_idle_seconds=2700,
             return_debounce_seconds=10,
+            return_enabled=True,
         )
         after_restart.process_sample(active(start + 10), now=start + 10)
         idle_start = start + 20

@@ -336,12 +336,14 @@ class ServerMixin:
             idle_reset_seconds=config.presence_idle_reset_seconds,
             work_warn_seconds=config.presence_work_warn_seconds,
             work_repeat_seconds=config.presence_work_repeat_seconds,
+            work_enabled=config.presence_work_enabled,
             night_start=config.presence_night_start,
             night_end=config.presence_night_end,
             night_history_days=config.presence_night_history_days,
             late_night_enabled=config.presence_late_night_enabled,
             return_idle_seconds=config.presence_return_idle_seconds,
             return_debounce_seconds=config.presence_return_debounce_seconds,
+            return_enabled=config.presence_return_enabled,
         )
         self.nighttalk_state_path = state_root / "nighttalk" / f"{config.profile}.json"
         self._nighttalk_state = None

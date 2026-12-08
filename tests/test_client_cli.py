@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 from engine.akid import _b64url
-from engine.aki_config import template_text
+from engine.aki_config import load_config, template_text
 from engine.akictl.cli import build_parsers
 from engine.akictl.soft_reset import _agent_target
 from engine.akictl.support import _reasoning_call
@@ -348,6 +348,103 @@ class ClientCliTests(unittest.TestCase):
         self.assertFalse(data["enabled"])
         self.assertEqual(data["host"], "127.0.0.1")
         self.assertEqual(data["port"], 1883)
+
+    def test_akictl_trigger_status_and_toggle(self) -> None:
+        conf_path = self.root / "aki.conf"
+        conf_path.write_text(template_text("test-agent"), encoding="utf-8")
+
+        trigger_help = self.run_akictl("help", "trigger")
+        self.assertEqual(trigger_help.returncode, 0, trigger_help.stderr)
+        self.assertIn("usage: akictl trigger", trigger_help.stdout)
+        self.assertIn("work", trigger_help.stdout)
+        self.assertIn("return", trigger_help.stdout)
+        self.assertIn("late_night", trigger_help.stdout)
+
+        initial = self.run_akictl("trigger", "--socket", str(self.socket))
+        self.assertEqual(initial.returncode, 0, initial.stderr)
+        initial_data = json.loads(initial.stdout)
+        self.assertEqual(
+            initial_data["triggers"],
+            {"work": False, "return": False, "late_night": False},
+        )
+
+        status_cmd = self.run_akictl(
+            "trigger", "status", "--socket", str(self.socket)
+        )
+        self.assertEqual(status_cmd.returncode, 0, status_cmd.stderr)
+        self.assertEqual(
+            json.loads(status_cmd.stdout)["triggers"],
+            {"work": False, "return": False, "late_night": False},
+        )
+
+        work_on = self.run_akictl(
+            "trigger", "work", "on", "--socket", str(self.socket)
+        )
+        self.assertEqual(work_on.returncode, 0, work_on.stderr)
+        self.assertTrue(json.loads(work_on.stdout)["changed"])
+
+        ret_on = self.run_akictl(
+            "trigger", "return", "on", "--socket", str(self.socket)
+        )
+        self.assertEqual(ret_on.returncode, 0, ret_on.stderr)
+        self.assertTrue(json.loads(ret_on.stdout)["changed"])
+
+        night_on = self.run_akictl(
+            "trigger", "late-night", "on", "--socket", str(self.socket)
+        )
+        self.assertEqual(night_on.returncode, 0, night_on.stderr)
+        night_data = json.loads(night_on.stdout)
+        self.assertTrue(night_data["changed"])
+        self.assertEqual(
+            night_data["triggers"],
+            {"work": True, "return": True, "late_night": True},
+        )
+
+        loaded_on = load_config(conf_path)
+        self.assertTrue(loaded_on.presence_work_enabled)
+        self.assertTrue(loaded_on.presence_return_enabled)
+        self.assertTrue(loaded_on.presence_late_night_enabled)
+
+        all_off = self.run_akictl(
+            "trigger", "all", "off", "--socket", str(self.socket)
+        )
+        self.assertEqual(all_off.returncode, 0, all_off.stderr)
+        all_off_data = json.loads(all_off.stdout)
+        self.assertTrue(all_off_data["changed"])
+        self.assertEqual(
+            all_off_data["triggers"],
+            {"work": False, "return": False, "late_night": False},
+        )
+
+        loaded_off = load_config(conf_path)
+        self.assertFalse(loaded_off.presence_work_enabled)
+        self.assertFalse(loaded_off.presence_return_enabled)
+        self.assertFalse(loaded_off.presence_late_night_enabled)
+
+        set_alias = self.run_akictl(
+            "trigger", "set", "work", "on", "--socket", str(self.socket)
+        )
+        self.assertEqual(set_alias.returncode, 0, set_alias.stderr)
+        self.assertEqual(
+            json.loads(set_alias.stdout)["triggers"],
+            {"work": True, "return": False, "late_night": False},
+        )
+
+        wrong_profile = self.run_akictl("fuyu", "trigger", "status")
+        self.assertEqual(wrong_profile.returncode, 2)
+        self.assertIn("aki profile", wrong_profile.stderr)
+
+        bad_trigger = self.run_akictl(
+            "trigger", "unknown", "on", "--socket", str(self.socket)
+        )
+        self.assertEqual(bad_trigger.returncode, 1)
+        self.assertIn("usage:", bad_trigger.stderr)
+
+        bad_state = self.run_akictl(
+            "trigger", "work", "maybe", "--socket", str(self.socket)
+        )
+        self.assertEqual(bad_state.returncode, 1)
+        self.assertIn("usage:", bad_state.stderr)
 
 
 if __name__ == "__main__":

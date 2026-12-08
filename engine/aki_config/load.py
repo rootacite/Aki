@@ -756,6 +756,7 @@ def load_config(path: Path, *, profile: str | None = None) -> AkiConfig:
         presence_work_repeat_seconds=_int_or(
             parser, "presence", "work_repeat_seconds", 3600, minimum=60
         ),
+        presence_work_enabled=_bool_or(parser, "presence", "work", False),
         presence_night_start=(
             parser.get("presence", "night_start", fallback="").strip() or "00:30"
         ),
@@ -774,6 +775,7 @@ def load_config(path: Path, *, profile: str | None = None) -> AkiConfig:
         presence_return_debounce_seconds=_int_or(
             parser, "presence", "return_debounce_seconds", 10, minimum=0
         ),
+        presence_return_enabled=_bool_or(parser, "presence", "return", False),
         solo_transcript_budget_tokens=_int_or(
             parser, "solo", "transcript_budget_tokens", 64 * 1024, minimum=1024
         ),

@@ -95,6 +95,50 @@ def _mcp_call(client: GatewayClient, rest: list[str]) -> Any:
     raise ValueError("usage: /mcp local [on|off|status]")
 
 
+def _parse_trigger_bool(value: str, usage: str) -> bool:
+    state = value.strip().lower()
+    if state in ("on", "enable", "enabled", "true", "1"):
+        return True
+    if state in ("off", "disable", "disabled", "false", "0"):
+        return False
+    raise ValueError(usage)
+
+
+def _trigger_call(client: GatewayClient, rest: list[str]) -> Any:
+    usage = (
+        "usage: /trigger [status] | "
+        "/trigger <work|return|late_night|all> [on|off|status]"
+    )
+    if not rest or rest[0].strip().lower() == "status":
+        if len(rest) > 1:
+            raise ValueError(usage)
+        return _rpc_call(client, "aki.trigger.status")
+    valid_triggers = ("work", "return", "late_night", "all")
+    if rest[0].strip().lower() == "set":
+        if len(rest) != 3:
+            raise ValueError(usage)
+        name = rest[1].strip().lower().replace("-", "_")
+        if name not in valid_triggers:
+            raise ValueError(usage)
+        enabled = _parse_trigger_bool(rest[2], usage)
+        return _rpc_call(
+            client, "aki.trigger.set", {"trigger": name, "enabled": enabled}
+        )
+    name = rest[0].strip().lower().replace("-", "_")
+    if name not in valid_triggers:
+        raise ValueError(usage)
+    if len(rest) == 1 or (
+        len(rest) == 2 and rest[1].strip().lower() == "status"
+    ):
+        return _rpc_call(client, "aki.trigger.status")
+    if len(rest) != 2:
+        raise ValueError(usage)
+    enabled = _parse_trigger_bool(rest[1], usage)
+    return _rpc_call(
+        client, "aki.trigger.set", {"trigger": name, "enabled": enabled}
+    )
+
+
 
 def _parse_mqtt_server(values: list[str]) -> tuple[str, int]:
     if not values:

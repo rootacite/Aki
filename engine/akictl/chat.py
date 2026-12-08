@@ -33,6 +33,7 @@ from .support import (
     _reasoning_call,
     _rpc_call,
     _socket_from,
+    _trigger_call,
 )
 
 from .access import pkg
@@ -338,7 +339,7 @@ def repl(
         "akictl MQTT REPL. Commands: /status /health /history [n] /allow <dir> "
         "/disallow <dir> /allowlist /memory ... /mqtt ... /mcp ... "
         "/model [set <id> [--solo]] "
-        "/reasoning [set <level>] [--solo] /avatar /username /set-username <name> "
+        "/reasoning [set <level>] [--solo] /trigger ... /avatar /username /set-username <name> "
         "/recompile /compact [mode] [--omit-tool-results] "
         "/soft_reset [--solo] /quit",
         file=sys.stderr,
@@ -393,6 +394,9 @@ def repl(
             elif prompt.startswith("/mcp"):
                 rest = prompt.split()[1:]
                 _print_json(_mcp_call(client, rest))
+            elif prompt == "/trigger" or prompt.startswith("/trigger "):
+                rest = prompt.split()[1:]
+                _print_json(_trigger_call(client, rest))
             elif prompt.startswith("/reasoning"):
                 rest = prompt.split()[1:]
                 _print_json(_reasoning_call(client, rest))

@@ -340,12 +340,14 @@ def build_config_from_env(profile: str | None = None) -> GatewayConfig:
         presence_idle_reset_seconds=aki.presence_idle_reset_seconds,
         presence_work_warn_seconds=aki.presence_work_warn_seconds,
         presence_work_repeat_seconds=aki.presence_work_repeat_seconds,
+        presence_work_enabled=aki.presence_work_enabled,
         presence_night_start=aki.presence_night_start,
         presence_night_end=aki.presence_night_end,
         presence_night_history_days=aki.presence_night_history_days,
         presence_late_night_enabled=aki.presence_late_night_enabled,
         presence_return_idle_seconds=aki.presence_return_idle_seconds,
         presence_return_debounce_seconds=aki.presence_return_debounce_seconds,
+        presence_return_enabled=aki.presence_return_enabled,
         solo_state=(
             Path(os.environ["AKI_SOLO_STATE"]).expanduser()
             if os.environ.get("AKI_SOLO_STATE")

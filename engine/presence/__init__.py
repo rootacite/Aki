@@ -35,6 +35,7 @@ from .types import (
     INPUT_RESCAN_SECONDS,
     KEY_MAX,
     MAX_SAMPLE_GAP_SECONDS,
+    PRESENCE_TRIGGER_KINDS,
     PRESENCE_VERSION,
     PresenceTrigger,
     _date_key,

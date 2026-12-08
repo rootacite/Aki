@@ -36,6 +36,7 @@ from .cli import (
     _mqtt,
     _print_help,
     _reasoning,
+    _trigger,
     build_parsers,
     main,
 )
@@ -80,6 +81,7 @@ from .support import (
     _reasoning_call,
     _rpc_call,
     _socket_from,
+    _trigger_call,
 )
 import argparse
 import asyncio

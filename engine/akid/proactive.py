@@ -11,7 +11,7 @@ import uuid
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from engine.aki_config import discover_profiles, load_config
+from engine.aki_config import discover_profiles, load_config, set_key
 from engine.live_context import CHANNEL_WAKE_USER
 from engine.member_profile import MEMBER_KIND_AGENT, normalize_member_kind
 from engine.nighttalk import (
@@ -27,7 +27,8 @@ from engine.nighttalk import (
     render_nighttalk_prompt,
     save_nighttalk_state,
 )
-from engine.protocol import SERVER_VERSION, ErrorCode, RpcError
+from engine.presence import PRESENCE_TRIGGER_KINDS
+from engine.protocol import SERVER_VERSION, ErrorCode, RpcError, require_string
 from engine.schedule_store import (
     ScheduleError,
     now_utc,
@@ -397,6 +398,87 @@ class ProactiveMixin:
             except Exception as exc:
                 LOGGER.warning("proactive channel publish failed: %s", exc)
         self._notify_layer(self._layer_own_character(), cleaned)
+
+
+    def _ensure_trigger_profile(self) -> None:
+        if self.config.profile != "aki":
+            raise RpcError(
+                ErrorCode.INVALID_REQUEST,
+                "presence triggers are only supported by the aki profile",
+            )
+
+
+    def _trigger_status(self) -> dict[str, Any]:
+        self._ensure_trigger_profile()
+        return {
+            "profile": self.config.profile,
+            "presence_enabled": bool(self.config.presence_enabled),
+            "triggers": self.presence_monitor.trigger_states(),
+            "path": str(self._profile_config_path()),
+            "presence": self.presence_monitor.status(),
+        }
+
+
+    async def _trigger_set(self, params: Mapping[str, Any]) -> dict[str, Any]:
+        self._ensure_trigger_profile()
+        trigger = (
+            require_string(params, "trigger").strip().lower().replace("-", "_")
+        )
+        if trigger not in (*PRESENCE_TRIGGER_KINDS, "all"):
+            raise RpcError(
+                ErrorCode.INVALID_PARAMS,
+                "trigger must be one of: work, return, late_night, all",
+            )
+        enabled = params.get("enabled")
+        if not isinstance(enabled, bool):
+            raise RpcError(ErrorCode.INVALID_PARAMS, "enabled must be a boolean")
+        async with self._proactive_lock:
+            targets = PRESENCE_TRIGGER_KINDS if trigger == "all" else (trigger,)
+            config_path = self._profile_config_path()
+            value = "true" if enabled else "false"
+            try:
+                for key in targets:
+                    set_key(config_path, "presence", key, value)
+            except OSError as exc:
+                raise RpcError(
+                    ErrorCode.BACKEND_UNAVAILABLE,
+                    f"cannot persist presence trigger config: {exc}",
+                ) from exc
+            changed = False
+            for key in targets:
+                if self.presence_monitor.set_trigger_enabled(key, enabled):
+                    changed = True
+                setattr(self.config, f"presence_{key}_enabled", enabled)
+                if self.config.aki is not None:
+                    setattr(self.config.aki, f"presence_{key}_enabled", enabled)
+                if not enabled:
+                    pending = self._proactive_pending.get("presence")
+                    if isinstance(pending, dict):
+                        filtered = [
+                            item
+                            for item in list(pending.get("triggers") or [])
+                            if not (
+                                isinstance(item, dict) and item.get("type") == key
+                            )
+                        ]
+                        if filtered:
+                            pending["triggers"] = filtered
+                        else:
+                            self._proactive_pending.pop("presence", None)
+            LOGGER.info(
+                "presence trigger updated trigger=%s enabled=%s changed=%s path=%s",
+                trigger,
+                enabled,
+                changed,
+                config_path,
+            )
+            return {
+                "trigger": trigger,
+                "enabled": enabled,
+                "changed": changed,
+                "applies": "now",
+                **self._trigger_status(),
+            }
 
 
     def _proactive_status(self) -> dict[str, Any]:

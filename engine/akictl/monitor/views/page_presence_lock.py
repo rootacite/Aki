@@ -29,8 +29,22 @@ def render_presence_lock_page(state: MonitorState, width: int = 120) -> Panel:
     p_text.append(f"• 最近一次离开时长: {int(presence.get('idle_seconds', 0) // 60)} 分钟\n", style="white")
     p_text.append(f"• 最近一次归来时刻: {presence.get('last_return_at') or '无'}\n\n", style="dim")
 
-    # Late night
+    # Late night & trigger switches
     dates = presence.get("late_night_dates", [])
+    triggers = presence.get("triggers") or {}
+    p_text.append("❖ 主动触发器开关 (akictl trigger):\n", style="bold cyan")
+    p_text.append(
+        f"• 长时间使用 (work): {'🟢 开' if triggers.get('work') else '⚪ 关'}\n",
+        style="green" if triggers.get("work") else "dim",
+    )
+    p_text.append(
+        f"• 用户回归 (return): {'🟢 开' if triggers.get('return') else '⚪ 关'}\n",
+        style="green" if triggers.get("return") else "dim",
+    )
+    p_text.append(
+        f"• 深夜提醒 (late_night): {'🟢 开' if triggers.get('late_night') else '⚪ 关'}\n\n",
+        style="green" if triggers.get("late_night") else "dim",
+    )
     p_text.append(f"❖ 熬夜记录与夜聊雷达 (Late Night Matrix):\n", style="bold yellow")
     p_text.append(f"• 近期熬夜记录天数: {len(dates)} 天 ({', '.join(dates[-4:]) if dates else '无'})\n", style="white")
     p_text.append("• 夜聊触发机制: 晚间 23:00 ~ 04:00 间检测到疲劳或归来时触发私语问候。\n", style="dim")
